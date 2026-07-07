@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  createdAt     DateTime       @default(now())
+  address       String?
+  isActive      Boolean        @default(true)
+  password      String
+  phone         String?
+  updatedAt     DateTime       @updatedAt
+  role          Role           @default(MEMBER)
+  borrowRecords BorrowRecord[]
+  reservations  Reservation[]
+}
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String?
+  books       Book[]
+}
+
+model Publisher {
+  id      Int     @id @default(autoincrement())
+  name    String
+  address String?
+  phone   String?
+  email   String?
+  books   Book[]
+}
+
+model Book {
+  id              Int            @id @default(autoincrement())
+  title           String
+  isbn            String         @unique
+  availableCopies Int            @default(1)
+  categoryId      Int?
+  createdAt       DateTime       @default(now())
+  description     String?
+  edition         String?
+  language        String?
+  publicationYear Int
+  publisherId     Int?
+  totalCopies     Int            @default(1)
+  updatedAt       DateTime       @updatedAt
+  category        Category?      @relation(fields: [categoryId], references: [id])
+  publisher       Publisher?     @relation(fields: [publisherId], references: [id])
+  authors         BookAuthor[]
+  borrowRecords   BorrowRecord[]
+  reservations    Reservation[]
+}
+
+model Author {
+  id    Int          @id @default(autoincrement())
+  name  String
+  bio   String?
+  books BookAuthor[]
+}
+
+model BookAuthor {
+  bookId   Int
+  authorId Int
+  author   Author @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  book     Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, authorId])
+}
+
+model BorrowRecord {
+  id         Int          @id @default(autoincrement())
+  bookId     Int
+  userId     Int
+  borrowDate DateTime     @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  createdAt  DateTime     @default(now())
+  status     BorrowStatus @default(BORROWED)
+  book       Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fine       Fine?
+}
+
+model Reservation {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  bookId     Int
+  reservedAt DateTime  @default(now())
+  expiryDate DateTime?
+  status     String    @default("ACTIVE")
+  book       Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Fine {
+  id             Int          @id @default(autoincrement())
+  borrowRecordId Int          @unique
+  amount         Float
+  paid           Boolean      @default(false)
+  paidDate       DateTime?
+  borrowRecord   BorrowRecord @relation(fields: [borrowRecordId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  ADMIN
+  LIBRARIAN
+  MEMBER
+}
+
+enum BorrowStatus {
+  BORROWED
+  RETURNED
+  OVERDUE
+}
