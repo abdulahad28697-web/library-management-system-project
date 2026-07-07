@@ -1,13 +1,13 @@
-# Node.js
+# Node
 node_modules/
-
-# Environment variables
-.env
-
-# Prisma generated files
-/generated/prisma
 
 # Python
 .venv/
 __pycache__/
 *.pyc
+
+# Environment
+.env
+
+# Prisma
+/generated/prisma
