@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+import time
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -13,7 +14,13 @@ router = APIRouter(
     tags=["Books"],
 )
 
-
+# <-- Added for Day 7
+def send_book_notification(title: str):
+    time.sleep(5)  # Simulate a long-running task
+    print("=" * 50)
+    print("Background Task Running...")
+    print(f"Notification: Book '{title}' was added successfully.")
+    print("=" * 50)
 # ──────────────────────────────────────────────
 # GET /books/  — List all books (authenticated)
 # ──────────────────────────────────────────────
@@ -87,10 +94,12 @@ def get_book(
 )
 def create_book(
     book_data: BookCreate,
+    background_tasks: BackgroundTasks,  # <-- Added for Day 7
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_librarian),
 ):
     """Create a new book. Only accessible to users with the LIBRARIAN role."""
+
     # Check for duplicate ISBN
     existing = db.query(Book).filter(Book.isbn == book_data.isbn).first()
     if existing:
@@ -100,6 +109,7 @@ def create_book(
         )
 
     now = datetime.now(timezone.utc)
+
     new_book = Book(
         title=book_data.title,
         isbn=book_data.isbn,
@@ -112,9 +122,17 @@ def create_book(
         createdAt=now,
         updatedAt=now,
     )
+
     db.add(new_book)
     db.commit()
     db.refresh(new_book)
+
+    # <-- Added for Day 7
+    background_tasks.add_task(
+        send_book_notification,
+        new_book.title,
+    )
+
     return new_book
 
 
