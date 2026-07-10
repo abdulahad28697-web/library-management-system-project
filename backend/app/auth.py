@@ -4,13 +4,25 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import User
-from .schemas import UserCreate, UserResponse, UserLogin, Token
+from .schemas import UserCreate, UserResponse, UserLogin, Token, RoleEnum
 from .security import get_password_hash, verify_password, create_access_token
 
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"],
 )
+
+
+# ──────────────────────────────────────────────
+# GET /auth/librarian-exists  — Check if admin exists
+# ──────────────────────────────────────────────
+@router.get(
+    "/librarian-exists",
+    summary="Check if a librarian/admin account exists",
+)
+def check_librarian_exists(db: Session = Depends(get_db)):
+    exists = db.query(User).filter(User.role == "LIBRARIAN").first() is not None
+    return {"exists": exists}
 
 
 # ──────────────────────────────────────────────
@@ -44,6 +56,15 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered",
         )
+
+    # Restrict librarian role registration to only allow one admin/librarian in the system
+    if user_data.role == RoleEnum.LIBRARIAN:
+        existing_librarian = db.query(User).filter(User.role == "LIBRARIAN").first()
+        if existing_librarian:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="An admin/librarian account already exists. Only one admin is allowed.",
+            )
 
     # Create new user
     new_user = User(
@@ -83,5 +104,5 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    access_token = create_access_token(data={"sub": user.username, "role": user.role})
+    access_token = create_access_token(data={"sub": user.username, "role": user.role, "id": user.id})
     return {"access_token": access_token, "token_type": "bearer"}
